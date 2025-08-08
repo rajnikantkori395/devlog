@@ -124,6 +124,351 @@ npm start
 
 ---
 
+## 🔐 Environment Variables
+
+### Environment Files Structure
+```
+devlog/
+├── .env.example          # Template with all required variables
+├── .env.local            # Local development (git ignored)
+├── .env.development      # Development environment
+├── .env.staging          # Staging environment
+├── .env.production       # Production environment
+└── .env.test             # Testing environment
+```
+
+### Environment Variables Template
+```env
+# .env.example
+# ===========================================
+# Database Configuration
+# ===========================================
+DATABASE_URL="postgresql://username:password@localhost:5432/devlog"
+DATABASE_POOL_SIZE=10
+DATABASE_TIMEOUT=5000
+
+# ===========================================
+# Authentication
+# ===========================================
+NEXTAUTH_SECRET="your-super-secret-key-here"
+NEXTAUTH_URL="http://localhost:3000"
+GOOGLE_CLIENT_ID="your-google-client-id"
+GOOGLE_CLIENT_SECRET="your-google-client-secret"
+GITHUB_CLIENT_ID="your-github-client-id"
+GITHUB_CLIENT_SECRET="your-github-client-secret"
+
+# ===========================================
+# API Configuration
+# ===========================================
+NEXT_PUBLIC_API_URL="http://localhost:3000/api"
+NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+API_RATE_LIMIT=100
+API_TIMEOUT=30000
+
+# ===========================================
+# External Services
+# ===========================================
+# Email Service (Resend, SendGrid, etc.)
+EMAIL_SERVICE_API_KEY="your-email-service-key"
+EMAIL_FROM="noreply@devlog.com"
+
+# File Storage (AWS S3, Cloudinary, etc.)
+STORAGE_PROVIDER="s3" # s3, cloudinary, local
+AWS_ACCESS_KEY_ID="your-aws-access-key"
+AWS_SECRET_ACCESS_KEY="your-aws-secret-key"
+AWS_REGION="us-east-1"
+AWS_S3_BUCKET="devlog-uploads"
+CLOUDINARY_CLOUD_NAME="your-cloud-name"
+CLOUDINARY_API_KEY="your-cloudinary-key"
+CLOUDINARY_API_SECRET="your-cloudinary-secret"
+
+# Analytics
+NEXT_PUBLIC_GA_ID="G-XXXXXXXXXX"
+NEXT_PUBLIC_VERCEL_ANALYTICS_ID="your-vercel-analytics-id"
+
+# ===========================================
+# Feature Flags
+# ===========================================
+NEXT_PUBLIC_ENABLE_COMMENTS="true"
+NEXT_PUBLIC_ENABLE_NEWSLETTER="true"
+NEXT_PUBLIC_ENABLE_SEARCH="true"
+NEXT_PUBLIC_ENABLE_DARK_MODE="true"
+
+# ===========================================
+# Development & Debugging
+# ===========================================
+NODE_ENV="development"
+DEBUG="app:*"
+LOG_LEVEL="debug"
+ENABLE_SWAGGER="true"
+
+# ===========================================
+# Security
+# ===========================================
+JWT_SECRET="your-jwt-secret-key"
+ENCRYPTION_KEY="your-encryption-key"
+CORS_ORIGIN="http://localhost:3000"
+
+# ===========================================
+# Performance & Caching
+# ===========================================
+REDIS_URL="redis://localhost:6379"
+CACHE_TTL=3600
+ENABLE_CACHE="true"
+
+# ===========================================
+# Monitoring & Logging
+# ===========================================
+SENTRY_DSN="your-sentry-dsn"
+LOGTAIL_TOKEN="your-logtail-token"
+```
+
+### Environment-Specific Configurations
+
+#### Development (.env.local)
+```env
+# Development - Local Database
+DATABASE_URL="postgresql://dev:password@localhost:5432/devlog_dev"
+NEXTAUTH_URL="http://localhost:3000"
+NEXT_PUBLIC_API_URL="http://localhost:3000/api"
+NODE_ENV="development"
+DEBUG="app:*"
+LOG_LEVEL="debug"
+ENABLE_SWAGGER="true"
+```
+
+#### Staging (.env.staging)
+```env
+# Staging - Staging Database
+DATABASE_URL="postgresql://staging:password@staging-db:5432/devlog_staging"
+NEXTAUTH_URL="https://staging.devlog.com"
+NEXT_PUBLIC_API_URL="https://staging.devlog.com/api"
+NODE_ENV="staging"
+LOG_LEVEL="info"
+ENABLE_SWAGGER="false"
+```
+
+#### Production (.env.production)
+```env
+# Production - Production Database
+DATABASE_URL="postgresql://prod:password@prod-db:5432/devlog_prod"
+NEXTAUTH_URL="https://devlog.com"
+NEXT_PUBLIC_API_URL="https://devlog.com/api"
+NODE_ENV="production"
+LOG_LEVEL="warn"
+ENABLE_SWAGGER="false"
+```
+
+### Environment Variable Management
+
+#### 1. Create Environment Files
+```bash
+# Copy template
+cp .env.example .env.local
+
+# Create environment-specific files
+cp .env.example .env.development
+cp .env.example .env.staging
+cp .env.example .env.production
+cp .env.example .env.test
+```
+
+#### 2. Update .gitignore
+```gitignore
+# Environment files
+.env.local
+.env.development
+.env.staging
+.env.production
+.env.test
+
+# Keep template
+!.env.example
+```
+
+#### 3. Environment Validation
+```typescript
+// lib/env.ts
+import { z } from 'zod';
+
+const envSchema = z.object({
+  // Database
+  DATABASE_URL: z.string().url(),
+  DATABASE_POOL_SIZE: z.string().transform(Number),
+  
+  // Authentication
+  NEXTAUTH_SECRET: z.string().min(32),
+  NEXTAUTH_URL: z.string().url(),
+  
+  // API
+  NEXT_PUBLIC_API_URL: z.string().url(),
+  NEXT_PUBLIC_SITE_URL: z.string().url(),
+  
+  // Feature Flags
+  NEXT_PUBLIC_ENABLE_COMMENTS: z.string().transform(val => val === 'true'),
+  NEXT_PUBLIC_ENABLE_DARK_MODE: z.string().transform(val => val === 'true'),
+  
+  // Environment
+  NODE_ENV: z.enum(['development', 'staging', 'production', 'test']),
+});
+
+export const env = envSchema.parse(process.env);
+```
+
+#### 4. Environment Helper Functions
+```typescript
+// lib/env-helpers.ts
+export const isDevelopment = () => process.env.NODE_ENV === 'development';
+export const isStaging = () => process.env.NODE_ENV === 'staging';
+export const isProduction = () => process.env.NODE_ENV === 'production';
+export const isTest = () => process.env.NODE_ENV === 'test';
+
+export const getApiUrl = () => process.env.NEXT_PUBLIC_API_URL;
+export const getSiteUrl = () => process.env.NEXT_PUBLIC_SITE_URL;
+
+export const isFeatureEnabled = (feature: string) => {
+  const envVar = `NEXT_PUBLIC_ENABLE_${feature.toUpperCase()}`;
+  return process.env[envVar] === 'true';
+};
+```
+
+### Environment-Specific Scripts
+```json
+// package.json
+{
+  "scripts": {
+    "dev": "next dev",
+    "dev:staging": "NODE_ENV=staging next dev",
+    "build": "next build",
+    "build:staging": "NODE_ENV=staging next build",
+    "build:production": "NODE_ENV=production next build",
+    "start": "next start",
+    "start:staging": "NODE_ENV=staging next start",
+    "start:production": "NODE_ENV=production next start",
+    "test": "NODE_ENV=test jest",
+    "test:watch": "NODE_ENV=test jest --watch",
+    "lint": "next lint",
+    "type-check": "tsc --noEmit"
+  }
+}
+```
+
+### Environment Variable Best Practices
+
+#### 1. Security
+- ✅ Never commit sensitive environment files
+- ✅ Use strong, unique secrets for each environment
+- ✅ Rotate secrets regularly
+- ✅ Use environment-specific databases
+- ❌ Never log sensitive environment variables
+
+#### 2. Organization
+- ✅ Group related variables with comments
+- ✅ Use consistent naming conventions
+- ✅ Document all variables in .env.example
+- ✅ Validate environment variables at startup
+
+#### 3. Development
+- ✅ Use .env.local for local development
+- ✅ Keep .env.example updated with all variables
+- ✅ Use different databases for different environments
+- ✅ Enable debugging in development only
+
+#### 4. Production
+- ✅ Use managed environment variable services
+- ✅ Set appropriate log levels
+- ✅ Disable development features
+- ✅ Use production-grade secrets
+
+### Environment Variable Usage Examples
+
+#### In Components
+```tsx
+// components/FeatureFlag.tsx
+'use client';
+
+import { isFeatureEnabled } from '@/lib/env-helpers';
+
+interface FeatureFlagProps {
+  feature: string;
+  children: React.ReactNode;
+  fallback?: React.ReactNode;
+}
+
+export function FeatureFlag({ feature, children, fallback = null }: FeatureFlagProps) {
+  if (!isFeatureEnabled(feature)) {
+    return <>{fallback}</>;
+  }
+  
+  return <>{children}</>;
+}
+
+// Usage
+<FeatureFlag feature="comments">
+  <CommentsSection />
+</FeatureFlag>
+```
+
+#### In API Routes
+```typescript
+// app/api/posts/route.ts
+import { env } from '@/lib/env';
+import { isProduction } from '@/lib/env-helpers';
+
+export async function GET() {
+  try {
+    // Use environment-specific configuration
+    const posts = await fetchPosts({
+      cache: isProduction() ? 'force-cache' : 'no-store',
+      timeout: env.DATABASE_TIMEOUT,
+    });
+    
+    return Response.json(posts);
+  } catch (error) {
+    if (isProduction()) {
+      // Log to external service in production
+      console.error('API Error:', error);
+    } else {
+      // Detailed logging in development
+      console.error('API Error:', error);
+    }
+    
+    return Response.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
+```
+
+#### In Configuration Files
+```typescript
+// next.config.ts
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  env: {
+    CUSTOM_KEY: process.env.CUSTOM_KEY,
+  },
+  images: {
+    domains: process.env.NODE_ENV === 'production' 
+      ? ['images.unsplash.com', 'cdn.devlog.com']
+      : ['images.unsplash.com'],
+  },
+  experimental: {
+    turbo: {
+      rules: {
+        '*.svg': {
+          loaders: ['@svgr/webpack'],
+          as: '*.js',
+        },
+      },
+    },
+  },
+};
+
+export default nextConfig;
+```
+
+---
+
 ## 🛠️ Available Scripts
 
 - `npm run dev` - Start development server with Turbopack
